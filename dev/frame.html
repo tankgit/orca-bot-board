@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- dev/frame.html?w=360&theme=dark : dev/preview.html at an exact sidebar width. -->
+<body style="margin:0;background:#888">
+  <script>
+    const p = new URLSearchParams(location.search)
+    const w = p.get('w') || '360'
+    p.delete('w')
+    const f = document.createElement('iframe')
+    f.src = `./preview.html?${p}`
+    f.style.cssText = `border:0;width:${w}px;height:100vh;display:block`
+    document.body.append(f)
+  </script>
+</body>

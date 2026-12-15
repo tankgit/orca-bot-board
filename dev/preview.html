@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Local preview of the panel outside Orca: a stand-in `window.orca` that answers board.load
+     from dev/snapshot.json (gitignored; write it with `node dev/snapshot.mts > dev/snapshot.json`).
+     Write dev/avatars.json the same way: node dev/snapshot.mts --avatars > dev/avatars.json.
+     Without them, or with ?data=demo, it uses the made-up dev/demo.json and dev/demo-avatars.json
+     (committed; the README screenshots come from them).
+     Serve the repo root (python3 -m http.server) and open /dev/preview.html?theme=dark&mode=ok&lang=en.
+     Orca injects the real --orca-* variables; the ones below only approximate its default theme. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html.light { --orca-background:#ffffff; --orca-foreground:#1d1d1f; --orca-card:#ffffff; --orca-card-foreground:#1d1d1f; --orca-muted:#f2f2f3; --orca-muted-foreground:#6e6e73; --orca-accent:#ececee; --orca-accent-foreground:#1d1d1f; --orca-border:#e3e3e6; --orca-input:#d9d9de; --orca-ring:#4a6fa5; --orca-destructive:#d0342c; --orca-radius:8px; }
+      html.dark { --orca-background:#161617; --orca-foreground:#e8e8ea; --orca-card:#1d1d1f; --orca-card-foreground:#e8e8ea; --orca-muted:#262628; --orca-muted-foreground:#9a9aa0; --orca-accent:#2c2c2f; --orca-accent-foreground:#f2f2f4; --orca-border:#2f2f33; --orca-input:#3a3a3f; --orca-ring:#6f8fc7; --orca-destructive:#ef5a52; --orca-radius:8px; }
+    </style>
+    <script>
+      const params = new URLSearchParams(location.search)
+      document.documentElement.className = params.get('theme') === 'dark' ? 'dark' : 'light'
+      const mode = params.get('mode') || 'ok'
+      // ?data=demo: made-up items; otherwise the real snapshot, falling back to the demo when it is missing.
+      const demo = params.get('data') === 'demo'
+      const getJson = async (real, fallback) => {
+        const r = demo ? null : await fetch(real).catch(() => null)
+        return r && r.ok ? r.json() : (await fetch(fallback)).json()
+      }
+      window.orca = {
+        // ?lang=zh-CN|en stands in for Orca's UI language; left out, the browser's language is used.
+        locale: params.get('lang') || undefined,
+        shell: { async openExternal() { return { opened: true } } },
+        plugin: {
+          async request(name) {
+            if (name === 'board.openItem') return { ok: true }
+            // dev/avatars.json (gitignored) holds what board.avatars answers; without it, initials.
+            if (name === 'board.avatars') return { avatars: params.get('avatars') === '0' ? {} : await getJson('./avatars.json', './demo-avatars.json').catch(() => ({})) }
+            if (mode === 'loading') return new Promise(() => {})
+            if (mode === 'error') throw Object.assign(new Error('orca bot list timed out after 10s'), { code: 'timeout' })
+            if (mode === 'empty') return { ok: true, fetchedAt: Date.now(), tookMs: 1, bots: [], items: [] }
+            const snap = await getJson('./snapshot.json', './demo.json')
+            // Shift every time so the data reads as fetched 2 minutes ago.
+            const shift = Date.now() - 2 * 60_000 - snap.fetchedAt
+            for (const i of snap.items) for (const k of ['createdAt', 'updatedAt', 'closedAt', 'snoozedUntil']) if (i[k]) i[k] += shift
+            for (const i of snap.items) if (i.wait && i.wait.at) i.wait.at += shift
+            snap.fetchedAt += shift
+            if (mode === 'partial') snap.bots[1].error = 'orca bot item list timed out after 10s'
+            // ?ask=Bot:number turns one item into a needs-you one, to preview the question block.
+            const ask = params.get('ask')
+            const target = ask && snap.items.find((i) => `${i.bot}:${i.number}` === ask)
+            if (target) {
+              target.status = 'needs_you'
+              target.question = { eventId: null, gist: null, decisions: [], text: '第 3–6 章要现在接着读，还是等你主动提起？\n\n- 现在读：今天整理出 **第 3 章** 笔记和 QA\n- 先放着：不设提醒，等你开口\n\n参考：[study-log.md](https://example.com/study-log)' }
+            }
+            return snap
+          }
+        }
+      }
+      try { localStorage.clear() } catch {}
+      if (params.get('view')) try { localStorage.setItem('bot-board:view', params.get('view')) } catch {}
+    </script>
+  </head>
+  <body></body>
+  <script>
+    // Pull in the real panel page body and script.
+    fetch('../panel/index.html').then((r) => r.text()).then((html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = '../panel/board.css'; document.head.append(link)
+      document.body.innerHTML = doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, '')
+      const s = document.createElement('script'); s.type = 'module'; s.src = '../panel/board.js'; document.body.append(s)
+      // ?open=2 clicks the third card; ?open=Echo:9,Sage:13 opens those items.
+      const open = params.get('open')
+      if (open) setTimeout(() => {
+        const cards = [...document.querySelectorAll('.card')]
+        for (const key of open.split(',')) {
+          const card = /^\d+$/.test(key) ? cards[Number(key)] : cards.find((c) => `${c.querySelector('.bot')?.textContent}:${c.querySelector('.num')?.textContent.slice(1)}` === key)
+          card?.click()
+        }
+        const first = document.querySelector('.card.open')
+        if (first && params.get('scroll') !== '0') first.scrollIntoView({ block: 'start' })
+      }, 400)
+    })
+  </script>
+</html>

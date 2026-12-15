@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 2,
+  "id": "bot-board",
+  "name": "Bot Board",
+  "version": "1.0.0",
+  "description": "One read-only board of every Orca bot's items, grouped by status or by bot.",
+  "author": {
+    "name": "tankgit",
+    "url": "https://github.com/tankgit"
+  },
+  "repository": "https://github.com/tankgit/orca-bot-board",
+  "homepage": "https://github.com/tankgit/orca-bot-board",
+  "license": "MIT",
+  "icon": "docs/icon.png",
+  "cover": {
+    "path": "docs/screenshots/status-wide-light.png",
+    "alt": "Bot Board in the status view: four columns of bot items (Needs you, In progress, Waiting & snoozed, Recently done) with bot avatars and filter chips."
+  },
+  "screenshots": [
+    {
+      "path": "docs/screenshots/status-wide-light.png",
+      "alt": "Status view: every bot's items in four columns, with bot filter chips and a search box.",
+      "caption": "By status"
+    },
+    {
+      "path": "docs/screenshots/bybot-en-light.png",
+      "alt": "By-bot view: one section per bot with its active, waiting and done counts.",
+      "caption": "By bot"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "bot-board",
+        "title": "Bot Board",
+        "icon": "layers",
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": []
+}
